@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AbsenKu — Sistem Absensi Karyawan</title>
+
+<!-- Tailwind CSS via CDN -->
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        },
+        colors: {
+          ink: {
+            900: '#0F172A',
+            700: '#334155',
+            500: '#64748B',
+            400: '#94A3B8',
+          },
+        },
+        boxShadow: {
+          card: '0 1px 2px 0 rgba(15,23,42,.04), 0 1px 3px 0 rgba(15,23,42,.06)',
+          pop: '0 10px 30px -8px rgba(15,23,42,.18)',
+        },
+      },
+    },
+  };
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+<style>
+  html, body { background:#F8FAFC; }
+  body { font-family:'Inter', ui-sans-serif, system-ui, sans-serif; }
+  .tnum { font-variant-numeric: tabular-nums; font-feature-settings:"tnum" 1; }
+
+  /* ===== Toast ===== */
+  #toastWrap { position:fixed; bottom:1rem; right:1rem; z-index:70; display:flex; flex-direction:column; gap:.6rem; align-items:flex-end; pointer-events:none; }
+  .toast {
+    pointer-events:auto; min-width:260px; max-width:min(92vw,380px);
+    background:#fff; border:1px solid #E2E8F0; border-radius:.75rem;
+    box-shadow:0 10px 30px -8px rgba(15,23,42,.22);
+    padding:.7rem .85rem; display:flex; gap:.6rem; align-items:flex-start;
+    animation:toastIn .28s cubic-bezier(.2,.9,.3,1.4) both;
+  }
+  .toast.out { animation:toastOut .25s ease-in forwards; }
+  @keyframes toastIn { from{opacity:0; transform:translateY(18px) scale(.96);} to{opacity:1; transform:none;} }
+  @keyframes toastOut { to{opacity:0; transform:translateY(18px) scale(.96);} }
+  .toast .bar { width:4px; align-self:stretch; border-radius:99px; }
+
+  /* ===== Misc ===== */
+  .seg-btn { transition:all .18s ease; }
+  .pulse-dot { animation:pulseDot 1.4s ease-in-out infinite; }
+  @keyframes pulseDot { 0%,100%{opacity:1; transform:scale(1);} 50%{opacity:.35; transform:scale(.8);} }
+  .switch-track { transition:background-color .2s ease; }
+  .switch-knob { transition:transform .2s cubic-bezier(.4,0,.2,1); }
+  ::-webkit-scrollbar { height:8px; width:8px; }
+  ::-webkit-scrollbar-thumb { background:#CBD5E1; border-radius:99px; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  .glow-ring { box-shadow:0 0 0 6px rgba(79,70,229,.08); }
+</style>
+</head>
+
+<body class="text-ink-900 antialiased min-h-screen">
+
+<!-- ===================== HEADER ===================== -->
+<header class="sticky top-0 z-50 bg-white/85 backdrop-blur border-b border-[#E2E8F0]">
+  <div class="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="flex flex-wrap items-center gap-4 py-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3 mr-auto">
+        <div class="h-10 w-10 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-500 grid place-items-center shadow-pop">
+          <svg viewBox="0 0 24 24" class="h-5 w-5 text-white" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+          </svg>
+        </div>
+        <div class="leading-tight">
+          <p class="font-extrabold tracking-tight text-[15px]">Absen<span class="text-indigo-600">Ku</span></p>
+          <p class="text-[11px] text-ink-500">Sistem Absensi Karyawan</p>
+        </div>
+      </div>
+
+      <!-- Tabs -->
+      <nav class="flex items-center gap-1 bg-[#F1F5F9] p-1 rounded-xl border border-[#E2E8F0]" role="tablist">
+        <button data-tab="terminal" aria-selected="true" class="tab-btn seg-btn px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 bg-white text-indigo-700 shadow-sm">
+          <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6"/></svg>
+          <span class="hidden sm:inline">Terminal Absensi</span><span class="sm:hidden">Terminal</span>
+        </button>
+        <button data-tab="rekap" aria-selected="false" class="tab-btn seg-btn px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 text-ink-500">
+          <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 16V9M12 16v-4M16 16V7"/></svg>
+          <span class="hidden sm:inline">Rekap &amp; Laporan</span><span class="sm:hidden">Rekap</span>
+        </button>
+      </nav>
+
+      <div class="hidden md:flex items-center gap-2 text-xs font-semibold text-ink-500 bg-white border border-[#E2E8F0] rounded-lg px-3 py-2">
+        <span class="h-2 w-2 rounded-full bg-emerald-500 pulse-dot"></span>
+        Mode Demo · Data in-memory
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+<!-- ===================== TAB 1 : TERMINAL ===================== -->
+<section id="panel-terminal" class="tab-panel">
+
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+    <!-- ---------- LEFT : Clock + Form ---------- -->
+    <div class="lg:col-span-1 space-y-6">
+
+      <!-- Digital Clock -->
+      <div class="rounded-2xl bg-white border border-[#E2E8F0] shadow-card overflow-hidden">
+        <div class="bg-gradient-to-br from-indigo-600 via-indigo-600 to-blue-600 px-6 py-6 text-white relative">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <p id="dateLabel" class="text-[13px] font-medium text-indigo-100">—</p>
+              <div class="mt-2 flex items-baseline gap-1">
+                <span id="clockHH" class="text-5xl sm:text-6xl font-extrabold tracking-tight tnum leading-none">00</span>
+                <span class="text-3xl sm:text-4xl font-semibold opacity-70 leading-none">:</span>
+                <span id="clockMM" class="text-5xl sm:text-6xl font-extrabold tracking-tight tnum leading-none">00</span>
+                <span class="text-3xl sm:text-4xl font-semibold opacity-70 leading-none">:</span>
+                <span id="clockSS" class="text-2xl sm:text-3xl font-bold tnum leading-none opacity-90">00</span>
+                <span id="clockAMPM" class="ml-1 text-sm font-bold opacity-80"></span>
+              </div>
+            </div>
+            <div id="simBadge" class="hidden shrink-0 text-[10px] font-bold tracking-wider bg-amber-400 text-amber-950 px-2 py-1 rounded-md">SIMULASI</div>
+          </div>
+
+          <!-- Shift info -->
+          <div class="mt-5 grid grid-cols-3 gap-2 text-center">
+            <div class="bg-white/12 rounded-lg py-2 px-1">
+              <p class="text-[10px] uppercase tracking-wider text-indigo-200">Masuk</p>
+              <p class="text-sm font-bold tnum">08:00</p>
+            </div>
+            <div class="bg-white/12 rounded-lg py-2 px-1">
+              <p class="text-[10px] uppercase tracking-wider text-indigo-200">Toleransi</p>
+              <p class="text-sm font-bold tnum">08:15</p>
+            </div>
+            <div class="bg-white/12 rounded-lg py-2 px-1">
+              <p class="text-[10px] uppercase tracking-wider text-indigo-200">Pulang</p>
+              <p class="text-sm font-bold tnum">17:00</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="px-5 py-3 flex items-center justify-between bg-[#F8FAFC] border-t border-[#E2E8F0]">
+          <p class="text-xs font-semibold text-ink-700">Jadwal: <span class="text-indigo-600">Shift Pagi</span></p>
+          <p id="simHint" class="text-[11px] text-ink-500">Waktu server aktif</p>
+        </div>
+      </div>
+
+      <!-- Simulation -->
+      <div class="rounded-2xl bg-white border border-[#E2E8F0] shadow-card p-5">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <p class="text-sm font-bold">Simulasi Jam Custom</p>
+            <p class="text-[11px] text-ink-500 mt-0.5">Untuk demo: atur jam masuk/pulang manual</p>
+          </div>
+          <button id="simToggle" role="switch" aria-checked="false" class="switch-track relative h-6 w-11 shrink-0 rounded-full bg-slate-300">
+            <span class="switch-knob absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow"></span>
+          </button>
+        </div>
+
+        <div id="simPanel" class="hidden mt-4 pt-4 border-t border-dashed border-[#E2E8F0]">
+          <label for="simTime" class="text-[11px] font-bold uppercase tracking-wider text-ink-500">Jam Simulasi</label>
+          <input id="simTime" type="time" value="08:35" class="mt-1.5 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-lg font-bold tnum text-ink-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+          <div class="mt-2 flex flex-wrap gap-1.5">
+            <button class="sim-quick text-[11px] font-semibold px-2.5 py-1.5 rounded-md bg-[#F1F5F9] border border-[#E2E8F0] hover:bg-indigo-50 hover:border-indigo-300 tnum" data-t="07:50">07:50</button>
+            <button class="sim-quick text-[11px] font-semibold px-2.5 py-1.5 rounded-md bg-[#F1F5F9] border border-[#E2E8F0] hover:bg-indigo-50 hover:border-indigo-300 tnum" data-t="08:35">08:35</button>
+            <button class="sim-quick text-[11px] font-semibold px-2.5 py-1.5 rounded-md bg-[#F1F5F9] border border-[#E2E8F0] hover:bg-indigo-50 hover:border-indigo-300 tnum" data-t="12:00">12:00</button>
+            <button class="sim-quick text-[11px] font-semibold px-2.5 py-1.5 rounded-md bg-[#F1F5F9] border border-[#E2E8F0] hover:bg-indigo-50 hover:border-indigo-300 tnum" data-t="17:05">17:05</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Attendance Form -->
+      <div class="rounded-2xl bg-white border border-[#E2E8F0] shadow-card p-5">
+        <div class="flex items-center gap-2 mb-4">
+          <span class="h-1.5 w-1.5 rounded-full bg-indigo-600"></span>
+          <h2 class="text-sm font-bold">Form Absensi</h2>
+        </div>
+
+        <label for="empSelect" class="text-[11px] font-bold uppercase tracking-wider text-ink-500">Nama Karyawan</label>
+        <div class="relative mt-1.5">
+          <select id="empSelect" class="appearance-none w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] pl-3 pr-9 py-2.5 text-sm font-semibold text-ink-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"></select>
+          <svg viewBox="0 0 24 24" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-400" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </div>
+        <p id="empHint" class="mt-1.5 text-[11px] text-ink-500">—</p>
+
+        <label class="text-[11px] font-bold uppercase tracking-wider text-ink-500 block mt-4">Mode Kerja</label>
+        <div id="modeGroup" class="mt-1.5 grid grid-cols-3 gap-1.5 bg-[#F1F5F9] p-1 rounded-lg border border-[#E2E8F0]">
+          <button data-mode="WFO" class="mode-btn seg-btn px-2 py-2 rounded-md text-xs font-bold">WFO</button>
+          <button data-mode="WFH" class="mode-btn seg-btn px-2 py-2 rounded-md text-xs font-bold">WFH</button>
+          <button data-mode="Lapangan" class="mode-btn seg-btn px-2 py-2 rounded-md text-xs font-bold">Lapangan</button>
+        </div>
+
+        <label for="noteInput" class="text-[11px] font-bold uppercase tracking-wider text-ink-500 block mt-4">Catatan <span class="font-medium normal-case text-ink-400">(opsional)</span></label>
+        <input id="noteInput" type="text" maxlength="80" placeholder="mis. Rapat klien di gedung B"
+          class="mt-1.5 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+
+        <div class="mt-5 grid grid-cols-2 gap-3">
+          <button id="btnIn" class="group rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[.98] text-white text-sm font-bold py-3 shadow-[0_6px_16px_-6px_rgba(79,70,229,.7)] transition flex items-center justify-center gap-2">
+            <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5M15 12H3"/></svg>
+            Masuk
+          </button>
+          <button id="btnOut" class="group rounded-xl bg-white border border-[#E2E8F0] hover:border-slate-300 hover:bg-[#F8FAFC] active:scale-[.98] text-ink-900 text-sm font-bold py-3 transition flex items-center justify-center gap-2">
+            <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>
+            Pulang
+          </button>
+        </div>
+        <p class="mt-3 text-[11px] text-ink-500 leading-relaxed">
+          Validasi aktif: satu karyawan hanya bisa <b>Clock In</b> sekali, dan <b>Clock Out</b> wajib setelah Clock In.
+        </p>
+      </div>
+    </div>
+
+    <!-- ---------- RIGHT : KPI + Live Log ---------- -->
+    <div class="lg:col-span-2 space-y-6">
+
+      <!-- KPI -->
+      <div class="grid grid-cols-2 xl:grid-cols-4 gap-4">
+        <div class="rounded-2xl bg-white border border-[#E2E8F0] shadow-card p-4">
+          <div class="flex items-center justify-between">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-ink-500">Total Tim</p>
+            <span class="h-8 w-8 rounded-lg bg-indigo-50 text-indigo-600 grid place-items-center">
+              <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg>
+            </span>
+          </div>
+          <p id="kpiTotal" class="mt-2 text-3xl font-extrabold tnum">0</p>
+          <p class="text-[11px] text-ink-500 mt-0.5">Karyawan terdaftar</p>
+        </div>
+
+        <div class="rounded-2xl bg-white border border-[#E2E8F0] shadow-card p-4">
+          <div class="flex items-center justify-between">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-ink-500">Hadir Tepat Waktu</p>
+            <span class="h-8 w-8 rounded-lg bg-emerald-50 text-emerald-600 grid place-items-center">
+              <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            </span>
+          </div>
+          <p id="kpiOnTime" class="mt-2 text-3xl font-extrabold tnum text-emerald-600">0</p>
+          <p class="text-[11px] text-ink-500 mt-0.5">≤ batas toleransi 08:15</p>
+        </div>
+
+        <div class="rounded-2xl bg-white border border-[#E2E8F0] shadow-card p-4">
+          <div class="flex items-center justify-between">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-ink-500">Terlambat</p>
+            <span class="h-8 w-8 rounded-lg bg-amber-50 text-amber-600 grid place-items-center">
+              <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            </span>
+          </div>
+          <p id="kpiLate" class="mt-2 text-3xl font-extrabold tnum text-amber-600">0</p>
+          <p class="text-[11px] text-ink-500 mt-0.5">Melebihi 08:15</p>
+        </div>
+
+        <div class="rounded-2xl bg-white border border-[#E2E8F0] shadow-card p-4">
+          <div class="flex items-center justify-between">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-ink-500">Belum Absen</p>
+            <span class="h-8 w-8 rounded-lg bg-slate-100 text-slate-500 grid place-items-center">
+              <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 12h6"/></svg>
+            </span>
+          </div>
+          <p id="kpiNone" class="mt-2 text-3xl font-extrabold tnum text-slate-500">0</p>
+          <p class="text-[11px] text-ink-500 mt-0.5">Belum Clock In</p>
+        </div>
+      </div>
+
+      <!-- Live log table -->
+      <div class="rounded-2xl bg-white border border-[#E2E8F0] shadow-card overflow-hidden">
+        <div class="flex flex-wrap items-center gap-3 justify-between px-5 py-4 border-b border-[#E2E8F0]">
+          <div>
+            <h2 class="text-sm font-bold flex items-center gap-2">
+              <span class="h-2 w-2 rounded-full bg-emerald-500 pulse-dot"></span>
+              Log Kehadiran Hari Ini
+            </h2>
+            <p class="text-[11px] text-ink-500 mt-0.5">Terupdate otomatis setiap aksi absensi</p>
+          </div>
+          <button id="btnReset" class="text-xs font-bold px-3.5 py-2 rounded-lg bg-white border border-[#E2E8F0] text-rose-600 hover:bg-rose-50 hover:border-rose-200 transition flex items-center gap-1.5">
+            <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+            Reset Data Demo
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm min-w-[660px]">
+            <thead>
+              <tr class="bg-[#F8FAFC] text-[11px] uppercase tracking-wider text-ink-500">
+                <th class="text-left font-bold px-4 py-3">Nama &amp; Divisi</th>
+                <th class="text-left font-bold px-2 py-3">Mode</th>
+                <th class="text-right font-bold px-2 py-3">Masuk</th>
+                <th class="text-right font-bold px-2 py-3">Pulang</th>
+                <th class="text-right font-bold px-2 py-3">Durasi Kerja</th>
+                <th class="text-right font-bold px-4 py-3">Status</th>
+              </tr>
+            </thead>
+            <tbody id="logBody" class="divide-y divide-[#F1F5F9]"></tbody>
+          </table>
+        </div>
+
+        <div class="px-5 py-3 bg-[#F8FAFC] border-t border-[#E2E8F0] flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-500">
+          <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-emerald-500"></span> Tepat Waktu</span>
+          <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-amber-500"></span> Terlambat</span>
+          <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-slate-300"></span> Belum Hadir</span>
+          <span class="ml-auto font-semibold tnum" id="logUpdated">—</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== TAB 2 : REKAP ===================== -->
+<section id="panel-rekap" class="tab-panel hidden">
+  <div class="rounded-2xl bg-white border border-[#E2E8F0] shadow-card overflow-hidden">
+
+    <div class="px-5 py-5 border-b border-[#E2E8F0] bg-gradient-to-r from-white to-indigo-50/40">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 class="text-lg font-extrabold tracking-tight">Rekap &amp; Laporan Harian</h1>
+          <p class="text-xs text-ink-500 mt-1">
+            Simulasi uang makan/transport: <b class="text-indigo-600">Rp 50.000</b> tepat waktu ·
+            potongan <b class="text-amber-600">Rp 1.000/menit</b> terlambat ·
+            <b class="text-slate-500">Rp 0</b> belum hadir
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="relative">
+            <svg viewBox="0 0 24 24" class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-400" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="searchInput" type="text" placeholder="Cari nama / divisi…"
+              class="w-56 rounded-lg border border-[#E2E8F0] bg-white pl-9 pr-3 py-2.5 text-sm placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+          </div>
+          <button id="btnCsv" class="text-xs font-bold px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white shadow-[0_6px_16px_-6px_rgba(79,70,229,.7)] transition flex items-center gap-2">
+            <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+            Export CSV
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Summary strip -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-px bg-[#E2E8F0] border-b border-[#E2E8F0]">
+      <div class="bg-white px-5 py-4">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-ink-500">Total Karyawan</p>
+        <p id="rkTotal" class="text-2xl font-extrabold tnum mt-1">0</p>
+      </div>
+      <div class="bg-white px-5 py-4">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-ink-500">Total Jam Kerja</p>
+        <p id="rkHours" class="text-2xl font-extrabold tnum mt-1">0j 00m</p>
+      </div>
+      <div class="bg-white px-5 py-4">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-ink-500">Total Keterlambatan</p>
+        <p id="rkLate" class="text-2xl font-extrabold tnum mt-1 text-amber-600">0 mnt</p>
+      </div>
+      <div class="bg-white px-5 py-4">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-ink-500">Total Tunjangan</p>
+        <p id="rkAllow" class="text-2xl font-extrabold tnum mt-1 text-indigo-600">Rp 0</p>
+      </div>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm min-w-[660px]">
+        <thead>
+          <tr class="bg-[#F8FAFC] text-[11px] uppercase tracking-wider text-ink-500">
+            <th class="text-left font-bold px-4 py-3">Nama &amp; Divisi</th>
+            <th class="text-left font-bold px-2 py-3">Mode</th>
+            <th class="text-right font-bold px-2 py-3">Jam Masuk</th>
+            <th class="text-right font-bold px-2 py-3">Jam Pulang</th>
+            <th class="text-right font-bold px-2 py-3">Terlambat</th>
+            <th class="text-right font-bold px-2 py-3">Jam Kerja</th>
+            <th class="text-right font-bold px-4 py-3">Uang Makan / Transport</th>
+          </tr>
+        </thead>
+        <tbody id="recapBody" class="divide-y divide-[#F1F5F9]"></tbody>
+      </table>
+    </div>
+
+    <div id="emptyState" class="hidden px-5 py-14 text-center">
+      <p class="text-sm font-bold text-ink-700">Data tidak ditemukan</p>
+      <p class="text-xs text-ink-500 mt-1">Coba kata kunci nama atau divisi lain.</p>
+    </div>
+
+    <div class="px-5 py-3 bg-[#F8FAFC] border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-500">
+      <span>Menampilkan <b id="rkCount" class="text-ink-700 tnum">0</b> dari <b id="rkAll" class="text-ink-700 tnum">0</b> karyawan</span>
+      <span>Nilai tunjangan bersifat simulasi untuk keperluan demo UI.</span>
+    </div>
+  </div>
+
+  <p class="mt-4 text-[11px] text-ink-500 text-center">
+    Prototipe front-end tanpa backend · state tersimpan di memori JavaScript dan kembali ke data awal saat halaman di-refresh.
+  </p>
+</section>
+
+</main>
+
+<!-- Toast host -->
+<div id="toastWrap" aria-live="polite"></div>
+
+<script>
+/* =========================================================
+   STATE (in-memory, tanpa LocalStorage — reset saat refresh)
+   ========================================================= */
+const SCHEDULE = { name: 'Shift Pagi', start: '08:00', tolerance: 15, end: '17:00' };
+const ALLOWANCE_BASE = 50000;   // Rp
+const ALLOWANCE_PENALTY = 1000; // Rp per menit terlambat
+
+const INITIAL = [
+  { id: 1, name: 'Arya Pratama',    div: 'Engineering', mode: 'WFO',      clockIn: '07:52', clockOut: null,    note: '' },
+  { id: 2, name: 'Sinta Maharani',  div: 'Marketing',   mode: 'WFH',      clockIn: '08:04', clockOut: null,    note: '' },
+  { id: 3, name: 'Bimo Saputra',    div: 'Finance',     mode: 'WFO',      clockIn: '08:35', clockOut: null,    note: 'Macet di tol' },
+  { id: 4, name: 'Citra Lestari',   div: 'HR & GA',     mode: 'Lapangan', clockIn: '07:45', clockOut: '16:30', note: 'Kunjungan vendor' },
+  { id: 5, name: 'Dewangga Putra',  div: 'Sales',       mode: 'WFH',      clockIn: null,    clockOut: null,    note: '' },
+  { id: 6, name: 'Elvina Rahayu',   div: 'Operations',  mode: 'WFO',      clockIn: '08:22', clockOut: null,    note: '' },
+];
+
+let employees = INITIAL.map(e => ({ ...e }));
+let selectedMode = 'WFO';
+let simEnabled = false;
+let searchTerm = '';
+
+/* =========================================================
+   TIME HELPERS
+   ========================================================= */
+const t2m = t => { if (!t) return null; const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+const m2t = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const pad = n => String(n).padStart(2, '0');
+
+const startMin = () => t2m(SCHEDULE.start);
+const limitMin = () => startMin() + SCHEDULE.tolerance;
+
+/** Waktu efektif: hasil simulasi jika aktif, jika tidak jam asli browser. */
+function effectiveDate() {
+  const now = new Date();
+  if (simEnabled) {
+    const v = document.getElementById('simTime').value;
+    if (v) {
+      const [h, m] = v.split(':').map(Number);
+      const d = new Date(now);
+      d.setHours(h, m, now.getSeconds(), 0);
+      return d;
+    }
+  }
+  return now;
+}
+const nowMinutes = () => { const d = effectiveDate(); return d.getHours() * 60 + d.getMinutes(); };
+const nowClock = () => { const d = effectiveDate(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+
+function lateMinutes(emp) {
+  if (!emp.clockIn) return null;
+  return Math.max(0, t2m(emp.clockIn) - limitMin());
+}
+function durationMinutes(emp) {
+  if (!emp.clockIn) return null;
+  const s = t2m(emp.clockIn);
+  const e = emp.clockOut ? t2m(emp.clockOut) : Math.max(s, nowMinutes());
+  return Math.max(0, e - s);
+}
+function allowance(emp) {
+  if (!emp.clockIn) return 0;
+  return Math.max(0, ALLOWANCE_BASE - lateMinutes(emp) * ALLOWANCE_PENALTY);
+}
+const fmtDur = m => m == null ? '—' : `${Math.floor(m / 60)}j ${pad(m % 60)}m`;
+const fmtRp = n => 'Rp ' + new Intl.NumberFormat('id-ID').format(n);
+
+function statusOf(emp) {
+  if (!emp.clockIn) return { key: 'none', label: 'Belum Hadir' };
+  const late = lateMinutes(emp);
+  if (late > 0) return { key: 'late', label: `Terlambat ${late} mnt` };
+  return { key: 'ontime', label: 'Tepat Waktu' };
+}
+
+/* =========================================================
+   TOAST
+   ========================================================= */
+const TOAST_STYLE = {
+  success: { bar: 'bg-emerald-500', icon: 'M20 6 9 17l-5-5', color: 'text-emerald-600', bg: 'bg-emerald-50' },
+  warn:    { bar: 'bg-amber-500',   icon: 'M12 9v4M12 17h.01', color: 'text-amber-600', bg: 'bg-amber-50' },
+  error:   { bar: 'bg-rose-500',    icon: 'M18 6 6 18M6 6l12 12', color: 'text-rose-600', bg: 'bg-rose-50' },
+  info:    { bar: 'bg-indigo-500',  icon: 'M12 16v-4M12 8h.01', color: 'text-indigo-600', bg: 'bg-indigo-50' },
+};
+function toast(message, type = 'success') {
+  const s = TOAST_STYLE[type] || TOAST_STYLE.info;
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.innerHTML = `
+    <span class="bar ${s.bar}"></span>
+    <span class="h-7 w-7 shrink-0 rounded-md ${s.bg} ${s.color} grid place-items-center">
+      <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${s.icon}"/></svg>
+    </span>
+    <span class="text-[13px] font-semibold leading-snug pt-0.5 text-ink-900">${message}</span>`;
+  document.getElementById('toastWrap').appendChild(el);
+  setTimeout(() => {
+    el.classList.add('out');
+    setTimeout(() => el.remove(), 260);
+  }, 3200);
+}
+
+/* =========================================================
+   RENDER : KPI
+   ========================================================= */
+function renderKPI() {
+  const total = employees.length;
+  const none = employees.filter(e => !e.clockIn).length;
+  const late = employees.filter(e => e.clockIn && lateMinutes(e) > 0).length;
+  const onTime = total - none - late;
+  document.getElementById('kpiTotal').textContent = total;
+  document.getElementById('kpiOnTime').textContent = onTime;
+  document.getElementById('kpiLate').textContent = late;
+  document.getElementById('kpiNone').textContent = none;
+}
+
+/* =========================================================
+   RENDER : LIVE LOG TABLE
+   ========================================================= */
+const badge = st => {
+  if (st.key === 'ontime') return `<span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>${st.label}</span>`;
+  if (st.key === 'late')   return `<span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-100"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>${st.label}</span>`;
+  return `<span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 border border-slate-200"><span class="h-1.5 w-1.5 rounded-full bg-slate-400"></span>${st.label}</span>`;
+};
+const modeChip = m => {
+  const map = {
+    WFO: 'bg-indigo-50 text-indigo-700 border-indigo-100',
+    WFH: 'bg-sky-50 text-sky-700 border-sky-100',
+    Lapangan: 'bg-violet-50 text-violet-700 border-violet-100',
+  };
+  return `<span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-md border ${map[m] || 'bg-slate-50 text-slate-600 border-slate-200'}">${m}</span>`;
+};
+
+function renderLog() {
+  const body = document.getElementById('logBody');
+  body.innerHTML = employees.map(e => {
+    const st = statusOf(e);
+    const dur = durationMinutes(e);
+    const running = e.clockIn && !e.clockOut;
+    const note = e.note ? `title="Catatan: ${e.note.replace(/"/g, '&quot;')}"` : '';
+    return `
+      <tr class="hover:bg-[#F8FAFC] transition-colors">
+        <td class="px-4 py-3.5" ${note}>
+          <div class="flex items-center gap-2.5">
+            <span class="h-7 w-7 shrink-0 rounded-full bg-gradient-to-br from-indigo-500 to-blue-500 text-white grid place-items-center text-[10px] font-bold">${e.name.split(' ').map(w => w[0]).slice(0, 2).join('')}</span>
+            <div class="min-w-0">
+              <p class="font-semibold text-[13px] truncate">${e.name}</p>
+              <p class="text-[11px] text-ink-500 truncate">${e.div}${e.note ? ' · ' + e.note : ''}</p>
+            </div>
+          </div>
+        </td>
+        <td class="px-2 py-3.5">${modeChip(e.mode)}</td>
+        <td class="px-2 py-3.5 text-right font-bold tnum ${e.clockIn ? '' : 'text-ink-400'}">${e.clockIn || '—'}</td>
+        <td class="px-2 py-3.5 text-right font-bold tnum ${e.clockOut ? '' : 'text-ink-400'}">${e.clockOut || (e.clockIn ? '<span class="text-indigo-500 font-semibold">…berjalan</span>' : '—')}</td>
+        <td class="px-2 py-3.5 text-right font-bold tnum ${dur == null ? 'text-ink-400' : ''}">
+          ${dur == null ? '—' : fmtDur(dur)}
+          ${running ? '<span class="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-indigo-500 align-middle pulse-dot"></span>' : ''}
+        </td>
+        <td class="px-4 py-3.5 text-right">${badge(st)}</td>
+      </tr>`;
+  }).join('');
+
+  document.getElementById('logUpdated').textContent = 'Diperbarui ' + new Date().toLocaleTimeString('id-ID');
+}
+
+/* =========================================================
+   RENDER : REKAP
+   ========================================================= */
+function filteredEmployees() {
+  const q = searchTerm.trim().toLowerCase();
+  if (!q) return employees;
+  return employees.filter(e => e.name.toLowerCase().includes(q) || e.div.toLowerCase().includes(q));
+}
+
+function renderRecap() {
+  const list = filteredEmployees();
+  const body = document.getElementById('recapBody');
+
+  body.innerHTML = list.map(e => {
+    const late = lateMinutes(e);
+    const dur = durationMinutes(e);
+    const allow = allowance(e);
+    const lateCell = !e.clockIn
+      ? '<span class="text-ink-400">—</span>'
+      : late > 0
+        ? `<span class="font-bold text-amber-600">${late}</span>`
+        : '<span class="font-bold text-emerald-600">0</span>';
+    const allowCell = allow === 0
+      ? '<span class="font-bold text-slate-400">Rp 0</span>'
+      : `<span class="font-bold text-indigo-600">${fmtRp(allow)}</span>`;
+
+    return `
+      <tr class="hover:bg-[#F8FAFC] transition-colors">
+        <td class="px-4 py-3.5">
+          <div class="flex items-center gap-2.5">
+            <span class="h-7 w-7 shrink-0 rounded-full bg-gradient-to-br from-indigo-500 to-blue-500 text-white grid place-items-center text-[10px] font-bold">${e.name.split(' ').map(w => w[0]).slice(0, 2).join('')}</span>
+            <div class="min-w-0">
+              <p class="font-semibold text-[13px] truncate">${e.name}</p>
+              <p class="text-[11px] text-ink-500 truncate">${e.div}</p>
+            </div>
+          </div>
+        </td>
+        <td class="px-2 py-3.5">${modeChip(e.mode)}</td>
+        <td class="px-2 py-3.5 text-right font-bold tnum ${e.clockIn ? '' : 'text-ink-400'}">${e.clockIn || '—'}</td>
+        <td class="px-2 py-3.5 text-right font-bold tnum ${e.clockOut ? '' : 'text-ink-400'}">${e.clockOut || '—'}</td>
+        <td class="px-2 py-3.5 text-right tnum">${lateCell}</td>
+        <td class="px-2 py-3.5 text-right font-bold tnum ${dur == null ? 'text-ink-400' : ''}">${fmtDur(dur)}</td>
+        <td class="px-4 py-3.5 text-right tnum">${allowCell}</td>
+      </tr>`;
+  }).join('');
+
+  document.getElementById('emptyState').classList.toggle('hidden', list.length > 0);
+
+  // summary strip
+  const all = employees;
+  const totalMin = all.reduce((s, e) => s + (durationMinutes(e) || 0), 0);
+  const totalLate = all.reduce((s, e) => s + (lateMinutes(e) || 0), 0);
+  const totalAllow = all.reduce((s, e) => s + allowance(e), 0);
+  document.getElementById('rkTotal').textContent = all.length;
+  document.getElementById('rkHours').textContent = fmtDur(totalMin);
+  document.getElementById('rkLate').textContent = totalLate + ' mnt';
+  document.getElementById('rkAllow').textContent = fmtRp(totalAllow);
+  document.getElementById('rkCount').textContent = list.length;
+  document.getElementById('rkAll').textContent = all.length;
+}
+
+function renderAll() { renderKPI(); renderLog(); renderRecap(); renderEmployeeSelect(); }
+
+/* =========================================================
+   FORM
+   ========================================================= */
+function renderEmployeeSelect() {
+  const sel = document.getElementById('empSelect');
+  const current = sel.value;
+  sel.innerHTML = '<option value="">— Pilih nama karyawan —</option>' +
+    employees.map(e => `<option value="${e.id}">${e.name} · ${e.div}</option>`).join('');
+  if (current && employees.some(e => String(e.id) === current)) sel.value = current;
+  updateEmpHint();
+}
+
+function selectedEmployee() {
+  const id = document.getElementById('empSelect').value;
+  return employees.find(e => String(e.id) === id) || null;
+}
+
+function updateEmpHint() {
+  const hint = document.getElementById('empHint');
+  const emp = selectedEmployee();
+  if (!emp) { hint.textContent = 'Pilih karyawan untuk mengisi absensi.'; return; }
+  const st = statusOf(emp);
+  hint.innerHTML = `Status: <b class="${st.key === 'late' ? 'text-amber-600' : st.key === 'ontime' ? 'text-emerald-600' : 'text-slate-500'}">${st.label}</b>` +
+    (emp.clockIn ? ` · masuk ${emp.clockIn}${emp.clockOut ? `, pulang ${emp.clockOut}` : ''}` : '');
+}
+
+function setMode(mode) {
+  selectedMode = mode;
+  document.querySelectorAll('.mode-btn').forEach(b => {
+    const on = b.dataset.mode === mode;
+    b.classList.toggle('bg-white', on);
+    b.classList.toggle('text-indigo-700', on);
+    b.classList.toggle('shadow-sm', on);
+    b.classList.toggle('text-ink-500', !on);
+  });
+}
+
+/* =========================================================
+   ACTIONS
+   ========================================================= */
+function clockIn() {
+  const emp = selectedEmployee();
+  if (!emp) return toast('Pilih nama karyawan terlebih dahulu.', 'warn');
+  if (emp.clockIn) return toast(`${emp.name} sudah Clock In pukul ${emp.clockIn}. Tidak bisa diulang.`, 'warn');
+
+  const time = nowClock();
+  emp.clockIn = time;
+  emp.clockOut = null;
+  emp.mode = selectedMode;
+  emp.note = document.getElementById('noteInput').value.trim();
+
+  const late = lateMinutes(emp);
+  if (late > 0) toast(`Clock In ${emp.name} pukul ${time} — terlambat ${late} menit.`, 'warn');
+  else toast(`Clock In ${emp.name} pukul ${time} — tepat waktu.`, 'success');
+
+  renderAll();
+}
+
+function clockOut() {
+  const emp = selectedEmployee();
+  if (!emp) return toast('Pilih nama karyawan terlebih dahulu.', 'warn');
+  if (!emp.clockIn) return toast(`${emp.name} belum Clock In. Clock Out tidak diizinkan.`, 'error');
+  if (emp.clockOut) return toast(`${emp.name} sudah Clock Out pukul ${emp.clockOut}.`, 'warn');
+
+  const time = nowClock();
+  if (t2m(time) < t2m(emp.clockIn)) {
+    return toast(`Jam pulang (${time}) lebih awal dari jam masuk (${emp.clockIn}).`, 'error');
+  }
+  emp.clockOut = time;
+  const dur = durationMinutes(emp);
+  toast(`Clock Out ${emp.name} pukul ${time} — durasi kerja ${fmtDur(dur)}.`, 'success');
+  renderAll();
+}
+
+function resetDemo() {
+  employees = INITIAL.map(e => ({ ...e }));
+  searchTerm = '';
+  document.getElementById('searchInput').value = '';
+  document.getElementById('noteInput').value = '';
+  document.getElementById('empSelect').value = '';
+  setMode('WFO');
+  setSimulation(false);
+  renderAll();
+  toast('Data demo dikembalikan ke kondisi awal.', 'info');
+}
+
+/* =========================================================
+   CSV EXPORT
+   ========================================================= */
+function exportCSV() {
+  const list = filteredEmployees();
+  if (!list.length) return toast('Tidak ada data untuk diexport.', 'warn');
+
+  const head = ['No', 'Nama', 'Divisi', 'Mode Kerja', 'Jam Masuk', 'Jam Pulang', 'Menit Terlambat', 'Total Jam Kerja', 'Uang Makan/Transport'];
+  const rows = list.map((e, i) => {
+    const dur = durationMinutes(e);
+    return [
+      i + 1,
+      e.name,
+      e.div,
+      e.mode,
+      e.clockIn || '-',
+      e.clockOut || '-',
+      e.clockIn ? (lateMinutes(e) || 0) : '-',
+      dur == null ? '-' : fmtDur(dur),
+      allowance(e),
+    ];
+  });
+
+  const esc = v => `"${String(v).replace(/"/g, '""')}"`;
+  const csv = '\uFEFF' + [head, ...rows].map(r => r.map(esc).join(';')).join('\r\n');
+
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `rekap-absensi-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast(`Export CSV berhasil — ${list.length} baris.`, 'success');
+}
+
+/* =========================================================
+   CLOCK LOOP
+   ========================================================= */
+const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const DAYS = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+function tick() {
+  const d = effectiveDate();
+  document.getElementById('clockHH').textContent = pad(d.getHours());
+  document.getElementById('clockMM').textContent = pad(d.getMinutes());
+  document.getElementById('clockSS').textContent = pad(d.getSeconds());
+  document.getElementById('dateLabel').textContent =
+    `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+
+  const badgeEl = document.getElementById('simBadge');
+  const hint = document.getElementById('simHint');
+  if (simEnabled) {
+    badgeEl.classList.remove('hidden');
+    hint.innerHTML = 'Mode simulasi aktif — aksi absen memakai <b class="text-amber-600">' + (document.getElementById('simTime').value || '--:--') + '</b>';
+    hint.classList.add('font-semibold');
+  } else {
+    badgeEl.classList.add('hidden');
+    hint.textContent = 'Waktu server aktif';
+    hint.classList.remove('font-semibold');
+  }
+}
+
+/* Live duration + running log refresh (tanpa render ulang form) */
+function softRefresh() {
+  if (!document.getElementById('panel-terminal').classList.contains('hidden')) renderLog();
+}
+
+/* =========================================================
+   EVENTS
+   ========================================================= */
+// Tabs
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => {
+      const on = b === btn;
+      b.classList.toggle('bg-white', on);
+      b.classList.toggle('text-indigo-700', on);
+      b.classList.toggle('shadow-sm', on);
+      b.classList.toggle('text-ink-500', !on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    const tab = btn.dataset.tab;
+    document.getElementById('panel-terminal').classList.toggle('hidden', tab !== 'terminal');
+    document.getElementById('panel-rekap').classList.toggle('hidden', tab !== 'rekap');
+    if (tab === 'rekap') renderRecap();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+});
+
+// Simulation
+function setSimulation(on, silent = false) {
+  simEnabled = !!on;
+  const sw = document.getElementById('simToggle');
+  sw.setAttribute('aria-checked', String(simEnabled));
+  sw.classList.toggle('bg-indigo-600', simEnabled);
+  sw.classList.toggle('bg-slate-300', !simEnabled);
+  sw.querySelector('.switch-knob').style.transform = simEnabled ? 'translateX(20px)' : 'translateX(0)';
+  document.getElementById('simPanel').classList.toggle('hidden', !simEnabled);
+  tick();
+  softRefresh();
+  renderRecap();
+  if (!silent) toast(simEnabled ? 'Simulasi jam aktif — atur jam lewat input.' : 'Simulasi dimatikan, kembali ke jam asli.', 'info');
+}
+document.getElementById('simToggle').addEventListener('click', () => setSimulation(!simEnabled));
+document.getElementById('simTime').addEventListener('change', () => { tick(); softRefresh(); renderRecap(); });
+document.querySelectorAll('.sim-quick').forEach(b => b.addEventListener('click', () => {
+  document.getElementById('simTime').value = b.dataset.t;
+  tick(); softRefresh(); renderRecap();
+  toast('Jam simulasi diset ke ' + b.dataset.t, 'info');
+}));
+
+// Form
+document.getElementById('empSelect').addEventListener('change', updateEmpHint);
+document.querySelectorAll('.mode-btn').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+document.getElementById('btnIn').addEventListener('click', clockIn);
+document.getElementById('btnOut').addEventListener('click', clockOut);
+document.getElementById('btnReset').addEventListener('click', resetDemo);
+
+// Rekap
+document.getElementById('searchInput').addEventListener('input', e => { searchTerm = e.target.value; renderRecap(); });
+document.getElementById('btnCsv').addEventListener('click', exportCSV);
+
+/* =========================================================
+   INIT
+   ========================================================= */
+setMode('WFO');
+renderAll();
+tick();
+setInterval(tick, 1000);
+setInterval(softRefresh, 15000); // perbarui durasi berjalan berkala
+</script>
+</body>
+</html>
